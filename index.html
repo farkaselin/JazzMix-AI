@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JazzMix AI</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0d13;--panel:#171a24;--line:#2b3040;--gold:#e5bd73;--muted:#a9afbf}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f4f7;font:16px system-ui,Arial,sans-serif}
+main{max-width:760px;margin:auto;padding:22px 16px 50px}.brand{font-size:13px;letter-spacing:4px;color:var(--gold);font-weight:700}
+h1{font-size:34px;margin:6px 0 4px}p{color:var(--muted);line-height:1.55}.panel{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:22px;margin:18px 0}
+button,input{font:inherit}button{border:0;border-radius:14px;padding:14px 18px;background:var(--gold);color:#191713;font-weight:750;width:100%;margin-top:10px}
+button:disabled{opacity:.42}input{width:100%;background:#0e1119;color:white;border:1px solid var(--line);padding:13px;border-radius:12px;margin:7px 0 12px}
+label{font-size:13px;color:#c3c8d4}.player{width:100%;margin-top:16px;accent-color:var(--gold)}.time{display:flex;justify-content:space-between;color:var(--muted);font-size:13px}
+.notice{background:#242131;border-radius:15px;padding:15px;color:#d0ccdb;line-height:1.55;margin-top:16px}
+.pills{display:flex;gap:8px;flex-wrap:wrap}.pill{border:1px solid #49504f;color:#b8d7c8;border-radius:20px;padding:7px 12px;font-size:13px}
+.status{color:var(--gold);min-height:26px;margin-top:12px;white-space:pre-wrap}.small{font-size:13px}.hide{display:none}
+</style></head>
+<body><main>
+<div class="brand">AUTOMATIC JAZZ SELECTION</div><h1>JazzMix AI</h1><p>Automatikusan összeállított, egyetlen folyamatos jazzmix.</p>
+<section class="panel">
+<h2>Teljes jazzmix</h2><p id="summary">Még nincs összeállított mix.</p>
+<div class="time"><span id="current">00:00</span><span id="total">00:00</span></div>
+<input class="player" id="seek" type="range" min="0" max="1000" value="0">
+<audio id="audio" controls style="width:100%;margin-top:12px"></audio>
+<div class="notice">A lejátszó a teljes válogatást egy mixként kezeli. A csúszkával a mix bármely pontjára ugorhatsz.</div>
+<button id="build">Jazzmix automatikus összeállítása</button>
+<button id="export" disabled>Teljes mix letöltése MP3-ban</button>
+<div class="status" id="status"></div>
+</section>
+<section class="panel">
+<h2>MP3-export beállítása</h2>
+<label for="api">Háttérszerver címe (a telepítés után kapott HTTPS URL)</label>
+<input id="api" placeholder="https://jazzmix-mp3-api.onrender.com">
+<button id="save">Szervercím mentése ezen az oldalon</button>
+<p class="small">Az MP3-letöltés csak akkor működik, ha a háttérszolgáltatás már telepítve van és elérhető.</p>
+</section>
+<section class="panel"><h2>Mit intéz automatikusan?</h2>
+<div class="pills"><span class="pill">Jazzfelvételek keresése</span><span class="pill">Duplikátumok szűrése</span><span class="pill">60–62 perces mix</span><span class="pill">Teljes mix MP3-export</span></div>
+<div class="notice"><b>Licenc:</b> Az Openverse találatainak licencét az eredeti forrásoldalon is ellenőrizni kell. Az alkotó és a licenc adatait az export metaadatában is megőrizzük.</div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let tracks=[],durations=[],total=0,currentIndex=-1,offsets=[],refreshTimer=null;
+const audio=$('audio');
+const fmt=s=>{s=Math.max(0,Math.floor(s||0));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+function setStatus(t){$('status').textContent=t}
+function updateClock(){let t=0;for(let i=0;i<currentIndex;i++)t+=durations[i]||0;t+=audio.currentTime||0;$('current').textContent=fmt(t);$('total').textContent=fmt(total);$('seek').value=total?Math.round(t/total*1000):0}
+function playTrack(i,at=0){if(i<0||i>=tracks.length)return;currentIndex=i;audio.src=tracks[i].url;audio.onloadedmetadata=()=>{audio.currentTime=Math.min(at,Math.max(0,audio.duration-1));audio.play().catch(()=>{});updateClock()};audio.onerror=()=>{setStatus('Egy felvétel nem játszható le, továbblépés…');playTrack(i+1)}}
+audio.ontimeupdate=updateClock;audio.onended=()=>playTrack(currentIndex+1);
+$('seek').addEventListener('change',()=>{if(!total)return;let target=Number($('seek').value)/1000*total;let sum=0;for(let i=0;i<durations.length;i++){if(target<sum+durations[i]){playTrack(i,target-sum);return}sum+=durations[i]}});
+async function buildMix(){
+ setStatus('Jazzfelvételek keresése…');$('build').disabled=true;$('export').disabled=true;
+ try{
+  let found=[],seen=new Set();
+  for(let page=1;page<=8 && found.length<80;page++){
+   const u=new URL('https://api.openverse.org/v1/audio/');
+   u.searchParams.set('q','jazz');u.searchParams.set('category','music');u.searchParams.set('license','cc0,by,by-sa');u.searchParams.set('page_size','20');u.searchParams.set('page',String(page));u.searchParams.set('mature','false');
+   const r=await fetch(u);if(!r.ok)throw new Error('Openverse API: '+r.status+' '+r.statusText);
+   const data=await r.json();
+   for(const x of (data.results||[])){
+    const key=x.url||x.id;if(!x.url||seen.has(key))continue;seen.add(key);
+    const dms=Number(x.duration||0);const d=dms/1000;if(d>=120)found.push({title:x.title||'Jazz recording',artist:x.creator||'Unknown artist',url:x.url,license:x.license||'Unknown',license_url:x.license_url||'',source:x.foreign_landing_url||x.detail_url||'',duration:d});
+   }
+   if(!data.next)break;
+  }
+  found.sort(()=>Math.random()-.5);tracks=[];total=0;
+  for(const x of found){if(total>=3600&&total<=3720)break;if(total+x.duration<=3720){tracks.push(x);total+=x.duration}}
+  if(total<3600)throw new Error('Nem találtam elég hosszú, megfelelő jazzfelvételt. Próbáld újra később.');
+  durations=tracks.map(t=>t.duration);offsets=[];let s=0;for(const d of durations){offsets.push(s);s+=d}
+  $('summary').textContent=tracks.length+' felvétel • '+fmt(total)+' teljes hossz';
+  setStatus('Kész a mix: '+tracks.length+' felvétel, '+fmt(total)+'.');playTrack(0);
+  $('export').disabled=false;
+ }catch(e){setStatus('Keresési hiba: '+e.message)}
+ finally{$('build').disabled=false}
+}
+$('build').onclick=buildMix;
+$('export').onclick=async()=>{
+ if(!tracks.length)return;
+ const api=$('api').value.trim().replace(/\/+$/,'');if(!api){setStatus('Előbb add meg a háttérszerver címét.');return}
+ $('export').disabled=true;setStatus('MP3 készítése folyamatban… Ez hosszabb mixnél eltarthat.');
+ try{
+  const r=await fetch(api+'/api/export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tracks})});
+  if(!r.ok){let msg='HTTP '+r.status;try{const j=await r.json();msg=j.detail||msg}catch{}throw new Error(msg)}
+  const blob=await r.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='JazzMix_AI_Full_Mix.mp3';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);setStatus('Az MP3-fájl elkészült és letöltése elindult.');
+ }catch(e){setStatus('MP3-export hiba: '+e.message)}
+ finally{$('export').disabled=false}
+};
+$('save').onclick=()=>{localStorage.setItem('jazzmix_api',$('api').value.trim());setStatus('A szervercím mentve ebben a böngészőben.')};
+$('api').value=localStorage.getItem('jazzmix_api')||'';
+setInterval(()=>{if(tracks.length&&!audio.paused){/* keep current mix stable during playback */}},180000);
+</script></body></html>
