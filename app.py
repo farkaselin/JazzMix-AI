@@ -9,7 +9,7 @@ from urllib.error import HTTPError, URLError
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 app = FastAPI(title="JazzMix AI MP3 Export")
@@ -95,4 +95,4 @@ def export_mix(payload: ExportRequest):
         )
         if result.returncode != 0 or not final_file.exists():
             raise HTTPException(500, "Could not combine the audio tracks.")
-        return FileResponse(final_file, media_type="audio/mpeg", filename=final_file.name)
+        return Response(content=final_file.read_bytes(), media_type="audio/mpeg", headers={"Content-Disposition": 'attachment; filename="JazzMix_AI_Full_Mix.mp3"'})
