@@ -30,7 +30,7 @@ label{font-size:13px;color:#c3c8d4}.player{width:100%;margin-top:16px;accent-col
 <section class="panel">
 <h2>MP3-export beállítása</h2>
 <label for="api">Háttérszerver címe (a telepítés után kapott HTTPS URL)</label>
-<input id="api" placeholder="https://jazzmix-mp3-api.onrender.com">
+<input id="api" placeholder="https://jazzmix-ai-api.onrender.com">
 <button id="save">Szervercím mentése ezen az oldalon</button>
 <p class="small">Az MP3-letöltés csak akkor működik, ha a háttérszolgáltatás már telepítve van és elérhető.</p>
 </section>
@@ -87,6 +87,6 @@ $('export').onclick=async()=>{
  finally{$('export').disabled=false}
 };
 $('save').onclick=()=>{localStorage.setItem('jazzmix_api',$('api').value.trim());setStatus('A szervercím mentve ebben a böngészőben.')};
-$('api').value=localStorage.getItem('jazzmix_api')||'';
+$('api').value=localStorage.getItem('jazzmix_api')||'https://jazzmix-ai-api.onrender.com';
 setInterval(()=>{if(tracks.length&&!audio.paused){/* keep current mix stable during playback */}},180000);
 </script></body></html>
