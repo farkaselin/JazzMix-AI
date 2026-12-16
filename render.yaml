@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: jazzmix-ai-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
