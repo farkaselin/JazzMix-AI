@@ -7,7 +7,7 @@ import urllib.request
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
@@ -66,7 +66,11 @@ def health():
     return {"status": "ok"}
 
 @app.post("/api/export")
-def export_mix(payload: ExportRequest):
+async def export_mix(request: Request):
+    try:
+        payload = ExportRequest(**(await request.json()))
+    except Exception as exc:
+        raise HTTPException(400, f"Invalid export request: {exc}")
     with tempfile.TemporaryDirectory(prefix="jazzmix-") as tmp:
         folder = Path(tmp)
         normalized = []
