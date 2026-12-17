@@ -80,7 +80,7 @@ $('export').onclick=async()=>{
  const api=$('api').value.trim().replace(/\/+$/,'');if(!api){setStatus('Előbb add meg a háttérszerver címét.');return}
  $('export').disabled=true;setStatus('MP3 készítése folyamatban… Ez hosszabb mixnél eltarthat.');
  try{
-  const r=await fetch(api+'/api/export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tracks})});
+  const r=await fetch(api+'/api/export',{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({tracks})});
   if(!r.ok){let msg='HTTP '+r.status;try{const j=await r.json();msg=j.detail||msg}catch{}throw new Error(msg)}
   const blob=await r.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='JazzMix_AI_Full_Mix.mp3';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);setStatus('Az MP3-fájl elkészült és letöltése elindult.');
  }catch(e){setStatus('MP3-export hiba: '+e.message)}
